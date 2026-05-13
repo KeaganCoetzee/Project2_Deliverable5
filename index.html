@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Comic Scroll</title>
+    <style>
+        /* THE STAGE */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 8000px; 
+            background-color: #1a221c; 
+            overflow-x: hidden;
+        }
+
+        /* Locks the screen before the click */
+        body.locked {
+            overflow: hidden;
+            height: 100vh; 
+        }
+
+        /* THE WRAPPERS */
+        .layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh; 
+            pointer-events: none; 
+        }
+
+        /* A container that moves the tree and its attached items together */
+        .parallax-target {
+            position: relative;
+            width: 100vw;
+            will-change: transform;
+        }
+
+        .parallax-target > img.main-art {
+            width: 100vw;
+            display: block;
+        }
+
+        /* --- INTRO SCENE ITEMS --- */
+        
+        #branch {
+            position: absolute;
+            top: 25vw; 
+            left: -4vw; 
+            width: 40vw; 
+            pointer-events: none;
+            transition: transform 1.5s ease-in, opacity 1.2s ease-in 0.2s;
+            transform-origin: right center; 
+        }
+
+        #branch.snapped {
+            transform: translateY(40vw) rotate(-25deg); 
+            opacity: 0; 
+        }
+
+        #stats {
+            position: absolute;
+            top: 4vw; 
+            right: 10vw; 
+            width: 45vw; 
+            pointer-events: none;
+        }
+
+        /* --- MID-FALL NARRATIVE ITEMS --- */
+
+        #bark-stats {
+            position: absolute;
+            top: 150vw; 
+            left: 45%;
+            transform: translateX(-50%); 
+            width: 45vw; 
+            pointer-events: none;
+            clip-path: inset(0px 0px 100% 0px); 
+            will-change: clip-path;
+        }
+
+        /* The big branch spanning the page */
+        #big-branch {
+            position: absolute;
+            top: 245vw; 
+            left: 0; 
+            width: 100vw; 
+            pointer-events: none;
+        }
+
+        /* The Giant Caterpillar */
+        #caterpillar {
+            position: absolute;
+            /* Pushed further down to rest on the branch! */
+            top: 240vw; 
+            left: -80vw; 
+            width: 70vw; 
+            pointer-events: none;
+            will-change: transform;
+        }
+
+        /* --- THE HERO --- */
+        #hero {
+            z-index: 100; /* Sits exactly between Layer 2 and Layer 3 */
+            transition: top 1s ease-in, left 1s ease-in-out, transform 1s ease-in-out, width 1s ease-in-out;
+        }
+
+        /* State 1: Sitting on the branch */
+        #hero.sitting {
+            position: absolute;
+            top: 15vw; 
+            left: 4vw; 
+            width: 300px; 
+            cursor: pointer;
+            pointer-events: auto; 
+        }
+
+        /* State 2: Falling lower on the screen */
+        #hero.falling {
+            position: fixed;
+            top: 75%; 
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(0deg);
+            width: 200px; 
+            pointer-events: none;
+            animation: float 2.5s ease-in-out infinite 1s; 
+        }
+
+        /* State 3: Holding onto the bark! */
+        #hero.scraping {
+            position: fixed;
+            top: 75%; 
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-15deg); 
+            width: 200px; 
+            pointer-events: none;
+            animation: none; 
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+            50% { transform: translate(-50%, -55%) rotate(0deg); } 
+        }
+
+        /* Hidden narrative items for later */
+        .item { display: none; }
+
+    </style>
+</head>
+<body class="locked">
+
+    <img id="hero" class="sitting" src="Untitled_Artwork-5.png" alt="Falling Sheriff">
+
+    <div class="layer" style="z-index: 1;">
+        <div class="parallax-target">
+            <img src="Untitled_Artwork-1.png" class="main-art">
+        </div>
+    </div>
+
+    <div class="layer" style="z-index: 2;">
+        <div class="parallax-target">
+            <img src="Untitled_Artwork-2.png" class="main-art">
+            
+            <img id="branch" src="Untitled_Artwork-3.png">
+            <img id="stats" src="Untitled_Artwork-4.png">
+            <img id="bark-stats" src="Untitled_Artwork-6.png">
+            
+            </div>
+    </div>
+
+    <div class="layer" style="z-index: 200;">
+        <div class="parallax-target">
+            <img src="Untitled_Artwork-2.png" class="main-art" style="opacity: 0;">
+            
+            <img id="big-branch" src="Untitled_Artwork-7.png">
+            <img id="caterpillar" src="Untitled_Artwork-8.png">
+        </div>
+    </div>
+
+    <script>
+        // --- PARALLAX LOGIC ---
+        function updateParallax() {
+            const scrollY = window.pageYOffset || document.documentElement.scrollTop;
+            const maxScroll = document.body.scrollHeight - window.innerHeight;
+            const scrollProgress = maxScroll > 0 ? (scrollY / maxScroll) : 0;
+
+            const parallaxTargets = document.querySelectorAll('.parallax-target');
+            
+            parallaxTargets.forEach(target => {
+                const img = target.querySelector('.main-art'); 
+                if(!img) return;
+
+                const maxTravel = Math.max(0, img.offsetHeight - window.innerHeight);
+                const yPos = -(maxTravel * scrollProgress);
+                
+                target.style.transform = `translate3d(0px, ${yPos}px, 0px)`;
+            });
+
+            // --- NARRATIVE INTERACTIONS LOGIC ---
+            const hero = document.getElementById('hero');
+            
+            if (!hero.classList.contains('sitting')) {
+                // 1. BARK PEELING
+                const bark = document.getElementById('bark-stats');
+                const scrapeLine = window.innerHeight * 0.75; 
+                const barkRect = bark.getBoundingClientRect();
+                
+                if (barkRect.top < scrapeLine && barkRect.bottom > scrapeLine) {
+                    hero.classList.add('scraping');
+                    hero.classList.remove('falling');
+                    const hiddenBottomPixels = barkRect.bottom - scrapeLine;
+                    bark.style.clipPath = `inset(0px 0px ${hiddenBottomPixels}px 0px)`;
+                } else {
+                    hero.classList.add('falling');
+                    hero.classList.remove('scraping');
+                    if (barkRect.top >= scrapeLine) {
+                        bark.style.clipPath = `inset(0px 0px 100% 0px)`;
+                    } else if (barkRect.bottom <= scrapeLine) {
+                        bark.style.clipPath = `inset(0px 0px 0px 0px)`;
+                    }
+                }
+
+                // 2. SLOW CRAWLING CATERPILLAR
+                const caterpillar = document.getElementById('caterpillar');
+                const catRect = caterpillar.getBoundingClientRect();
+                const windowHeight = window.innerHeight;
+                
+                let crawlProgress = (windowHeight - catRect.top) / (windowHeight + catRect.height);
+                crawlProgress = Math.max(0, Math.min(1, crawlProgress));
+
+                const xMove = crawlProgress * 160; 
+                caterpillar.style.transform = `translateX(${xMove}vw)`;
+            }
+        }
+
+        window.addEventListener('scroll', updateParallax);
+        window.addEventListener('resize', updateParallax);
+        window.addEventListener('load', updateParallax);
+
+        // --- CLICK TO FALL LOGIC ---
+        const hero = document.getElementById('hero');
+        const branch = document.getElementById('branch'); 
+        
+        hero.addEventListener('click', () => {
+            if (hero.classList.contains('sitting')) {
+                document.body.classList.remove('locked');
+                updateParallax(); 
+                
+                hero.classList.remove('sitting');
+                hero.classList.add('falling');
+
+                branch.classList.add('snapped'); 
+            }
+        });
+    </script>
+</body>
+</html>
